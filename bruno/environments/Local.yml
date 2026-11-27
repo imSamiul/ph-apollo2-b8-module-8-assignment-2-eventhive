@@ -1,0 +1,10 @@
+name: Local
+variables:
+  - name: host
+    value: http://localhost:5000
+  - name: version
+    value: v1
+  - name: baseUrl
+    value: "{{host}}/api/{{version}}"
+  - secret: true
+    name: accessToken

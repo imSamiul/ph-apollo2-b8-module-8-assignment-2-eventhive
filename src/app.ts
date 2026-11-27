@@ -1,8 +1,20 @@
 import cors from 'cors';
-import express, { type Application } from 'express';
+import express, {
+  type Application,
+  type Request,
+  type Response,
+} from 'express';
 import { corsOptions } from './config/cors';
+import { requestLogger } from './middleware/logger.middleware';
 const app: Application = express();
 
 app.use(cors(corsOptions));
+
+app.use(express.json());
+app.use(requestLogger);
+
+app.get('/health', (req: Request, res: Response) => {
+  res.status(200).json({ status: 'OK', message: 'Server is healthy' });
+});
 
 export default app;

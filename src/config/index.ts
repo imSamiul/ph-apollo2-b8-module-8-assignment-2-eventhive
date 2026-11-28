@@ -6,7 +6,8 @@ dotenv.config({
 
 const config = {
   port: process.env.PORT || 3000,
-  nodeEnv: process.env.NODE_ENV || 'development',
+
   allowedOrigins: process.env.ALLOW_ORIGINS,
+  databaseUrl: process.env.DATABASE_URL,
 };
 export default config;

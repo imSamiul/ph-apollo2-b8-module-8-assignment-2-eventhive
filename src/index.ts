@@ -1,11 +1,13 @@
 import type { Server } from 'http';
 import app from './app';
 import config from './config';
+import { initDB, pool } from './db';
 
 let server: Server;
 
 const main = async () => {
   try {
+    await initDB();
     server = app.listen(config.port, () => {
       console.log(`Server application is running on port ${config.port}`);
     });
@@ -18,10 +20,12 @@ const main = async () => {
 const shutdown = async (signal: string) => {
   console.log(`${signal} received. Closing server...`);
   if (server) {
-    server.close(() => {
+    server.close(async () => {
+      await pool.end();
       process.exit(0);
     });
   } else {
+    await pool.end();
     process.exit(0);
   }
 };

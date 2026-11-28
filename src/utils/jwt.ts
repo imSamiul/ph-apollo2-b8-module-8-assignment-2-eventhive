@@ -1,11 +1,11 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import config from '../config';
-import type { ExpiresIn, JwtPayload } from '../types/jwt.types';
+import type { JwtPayload, TExpiresIn } from '../types/jwt.types';
 
 function getJwtSecret(
   secret: string | undefined,
   expiration: string | undefined,
-): { jwtSecret: string; jwtExpiration: ExpiresIn } {
+): { jwtSecret: string; jwtExpiration: TExpiresIn } {
   if (!secret) {
     throw new Error('JWT secret is not defined in the environment variables.');
   }
@@ -16,7 +16,7 @@ function getJwtSecret(
   }
   return {
     jwtSecret: secret,
-    jwtExpiration: expiration as ExpiresIn,
+    jwtExpiration: expiration as TExpiresIn,
   };
 }
 
@@ -28,7 +28,7 @@ const { jwtSecret, jwtExpiration } = getJwtSecret(
 function createToken(
   payload: object,
   secret: string,
-  expiresIn: ExpiresIn,
+  expiresIn: TExpiresIn,
 ): string {
   const options: SignOptions = {
     expiresIn,

@@ -1,0 +1,112 @@
+info:
+  name: Login
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/login"
+  body:
+    type: json
+    data: |-
+      // {
+      //   "email": "{{testEmail}}",
+      //   "password": "{{testPassword}}"
+      // }
+
+      // 2. Success - Case-Insensitive / Padded Email (200):
+      // {
+      //   "email": "  SARAH@EVENTHIVE.COM  ",
+      //   "password": "{{testPassword}}"
+      // }
+
+      // 3. Failure - Wrong Password (401):
+      // {
+      //   "email": "{{testEmail}}",
+      //   "password": "bad"
+      // }
+
+      // 4. Failure - Non-Existent Email (401):
+      // {
+      //   "email": "nobody@eventhive.com",
+      //   "password": "{{testPassword}}"
+      // }
+
+      // 5. Failure - Validation Error (400):
+      // {
+      //   "email": "not-an-email",
+      //   "password": ""
+      // }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Login Success (200)
+        test("Status is 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("Returns token and user without password", function () {
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          expect(body.message).to.equal("Login successful");
+          expect(body.data.token).to.be.a("string").and.not.empty;
+          expect(body.data.user.id).to.be.a("number");
+          expect(body.data.user.email).to.equal(bru.getEnvVar("testEmail"));
+          expect(body.data.user.role).to.be.oneOf(["attendee", "organizer"]);
+          expect(body.data.user.password).to.be.undefined;
+
+          bru.setEnvVar("accessToken", body.data.token);
+        });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2: Case-insensitive / padded email (200) -> { "email": "  SARAH@EVENTHIVE.COM  ", "password": "{{testPassword}}" }
+
+        // Case 3-4: Invalid Email or Wrong Password (401)
+        // test("Status is 401 with generic invalid credentials message", function () {
+        //   expect(res.getStatus()).to.equal(401);
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(false);
+        //   expect(body.message).to.equal("Invalid email or password");
+        // });
+
+        // Case 5: Validation Error (400) -> { "email": "not-an-email", "password": "" }
+        // test("Status is 400 Bad Request with field errors", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(false);
+        //   expect(body.errors).to.be.an("array").and.not.empty;
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### POST `/api/v1/auth/login`
+  - **Access:** Public
+  - **Request Body:** `{ email, password }`
+  - **Success (`200 OK`):**
+    ```json
+    {
+      "success": true,
+      "message": "Login successful",
+      "data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "user": {
+          "id": 1,
+          "name": "Sarah Connor",
+          "email": "sarah@eventhive.com",
+          "role": "organizer"
+        }
+      }
+    }
+    ```
+  - **Notes:** Automatically saves `data.token` to `accessToken` in the `Local` environment.
+  - **Error Cases:**
+    - `400 Bad Request` — Validation failure (invalid email format or empty password)
+    - `401 Unauthorized` — Invalid email or password (same message `"Invalid email or password"` for both)

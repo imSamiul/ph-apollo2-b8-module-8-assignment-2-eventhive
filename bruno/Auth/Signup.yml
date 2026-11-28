@@ -1,0 +1,124 @@
+info:
+  name: Signup
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/auth/signup"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Sarah Connor",
+        "email": "{{testEmail}}",
+        "password": "{{testPassword}}",
+        "role": "organizer"
+      }
+
+      // 2. Success - Attendee Default Role (201):
+      // {
+      //   "name": "John Doe",
+      //   "email": "john@eventhive.com",
+      //   "password": "{{testPassword}}"
+      // }
+
+      // 3. Failure - Duplicate Email (409):
+      // {
+      //   "name": "Sarah Duplicate",
+      //   "email": "{{testEmail}}",
+      //   "password": "{{testPassword}}",
+      //   "role": "attendee"
+      // }
+
+      // 4. Failure - Invalid Role (400):
+      // {
+      //   "name": "Bad Role",
+      //   "email": "badrole@eventhive.com",
+      //   "password": "{{testPassword}}",
+      //   "role": "admin"
+      // }
+
+      // 5. Failure - Invalid Email & Short Password (400):
+      // {
+      //   "name": "Bad Input",
+      //   "email": "not-an-email",
+      //   "password": "123"
+      // }
+
+      // 6. Failure - Missing Required Fields (400):
+      // {}
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Signup Success (201)
+        // test("Status is 201 Created", function () {
+        //   expect(res.getStatus()).to.equal(201);
+        // });
+
+        // test("Response matches signup spec", function () {
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(true);
+        //   expect(body.message).to.equal("User registered successfully");
+        //   expect(body.data.id).to.be.a("number");
+        //   expect(body.data.name).to.equal("Sarah Connor");
+        //   expect(body.data.email).to.equal(bru.getEnvVar("testEmail"));
+        //   expect(body.data.role).to.equal("organizer");
+        //   expect(body.data.created_at).to.be.a("string");
+        //   expect(body.data.updated_at).to.be.a("string");
+        //   expect(body.data.password).to.be.undefined;
+        //   expect(body.data.token).to.be.undefined;
+        // });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2: Attendee Default Role (201) - omit "role" in body
+        test("Status is 201 and role defaults to attendee", function () {
+          expect(res.getStatus()).to.equal(201);
+          expect(res.getBody().data.role).to.equal("attendee");
+        });
+
+        // Case 3: Duplicate Email (409) - send existing email again
+        // test("Status is 409 Conflict", function () {
+        //   expect(res.getStatus()).to.equal(409);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 4-6: Validation Errors (400) - invalid role / invalid email / short password / {}
+        // test("Status is 400 Bad Request with field errors", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(false);
+        //   expect(body.errors).to.be.an("array").and.not.empty;
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### POST `/api/v1/auth/signup`
+  - **Access:** Public
+  - **Request Body:** `{ name, email, password, role? }` (`role` defaults to `"attendee"`, allowed: `"attendee"` | `"organizer"`)
+  - **Success (`201 Created`):**
+    ```json
+    {
+      "success": true,
+      "message": "User registered successfully",
+      "data": {
+        "id": 1,
+        "name": "Sarah Connor",
+        "email": "sarah@eventhive.com",
+        "role": "organizer",
+        "created_at": "2026-11-15T09:00:00.000Z",
+        "updated_at": "2026-11-15T09:00:00.000Z"
+      }
+    }
+    ```
+  - **Error Cases:**
+    - `400 Bad Request` — Validation failure (missing fields, invalid email, short password `< 6`, invalid role)
+    - `409 Conflict` — Email already registered

@@ -6,5 +6,9 @@ variables:
     value: v1
   - name: baseUrl
     value: "{{host}}/api/{{version}}"
+  - name: testEmail
+    value: sarah@eventhive.com
+  - name: testPassword
+    value: securePassword123
   - secret: true
     name: accessToken

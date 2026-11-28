@@ -37,7 +37,7 @@ export function globalErrorHandler(
     return sendResponse(res, {
       statusCode: 400,
       success: false,
-      message: 'Validation failed',
+      message: 'Validation Error',
       errors,
     });
   }

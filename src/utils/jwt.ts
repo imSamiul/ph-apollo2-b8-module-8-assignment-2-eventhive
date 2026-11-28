@@ -1,5 +1,6 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import config from '../config';
+import { AppError } from '../errors/AppError';
 import type { JwtPayload, TExpiresIn } from '../types/jwt.types';
 
 function getJwtSecret(
@@ -42,7 +43,7 @@ function decodeToken(token: string, secret: string): JwtPayload {
     algorithms: ['HS256'],
   });
   if (typeof decode === 'string') {
-    throw new Error('Invalid token payload');
+    throw new AppError(401, 'Invalid token payload');
   }
   return decode as JwtPayload;
 }
@@ -54,7 +55,7 @@ export function generateToken(payload: JwtPayload): string {
 export function verifyToken(token: string): JwtPayload {
   const decoded = decodeToken(token, jwtSecret);
   if (!decoded.id || !decoded.role) {
-    throw new Error('Invalid token payload');
+    throw new AppError(401, 'Invalid token payload');
   }
   return decoded;
 }

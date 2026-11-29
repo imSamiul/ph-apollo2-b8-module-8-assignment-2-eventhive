@@ -40,6 +40,11 @@ http:
 
 runtime:
   scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200 && res.getBody()?.data?.token) {
+          bru.setEnvVar("accessToken", res.getBody().data.token);
+        }
     - type: tests
       code: |-
         // Active Case 1: Login Success (200)

@@ -16,6 +16,27 @@ async function createEvent(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+async function getAllEvents(req: Request, res: Response, next: NextFunction) {
+  try {
+    const rawSearch = req.query.search;
+    const search =
+      typeof rawSearch === 'string' && rawSearch.trim() !== ''
+        ? rawSearch.trim()
+        : undefined;
+
+    const events = await eventService.getAllEventsFromDB(search);
+    return sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: 'Events retrieved successfully',
+      data: events,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export const eventController = {
   createEvent,
+  getAllEvents,
 };

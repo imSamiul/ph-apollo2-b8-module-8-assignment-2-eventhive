@@ -11,6 +11,11 @@ async function createEventInDB(
   return eventRepository.createEvent({ ...data, organizer_id: organizerId });
 }
 
+async function getAllEventsFromDB(search?: string): Promise<TEventResponse[]> {
+  return eventRepository.getAllEvents(search);
+}
+
 export const eventService = {
   createEventInDB,
+  getAllEventsFromDB,
 };

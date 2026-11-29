@@ -1,0 +1,73 @@
+info:
+  name: Get All Events
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/events"
+  params:
+    - name: search
+      value: free
+      type: query
+      disabled: true
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Get All Events (200)
+        test("Status is 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("Returns events array ordered newest first", function () {
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          expect(body.message).to.equal("Events retrieved successfully");
+          expect(body.data).to.be.an("array");
+
+          for (let i = 1; i < body.data.length; i++) {
+            const prev = new Date(body.data[i - 1].created_at).getTime();
+            const curr = new Date(body.data[i].created_at).getTime();
+            expect(prev).to.be.at.least(curr);
+          }
+        });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2: Search Match (?search=TypeScript enabled in Params tab)
+        // test("All returned events match search query", function () {
+        //   expect(res.getStatus()).to.equal(200);
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(true);
+        //   expect(body.data).to.be.an("array").and.not.empty;
+        // });
+
+        // Case 3: No Match (?search=no_such_event enabled in Params tab)
+        // test("Returns 200 with empty array when no events match", function () {
+        //   expect(res.getStatus()).to.equal(200);
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(true);
+        //   expect(body.data).to.deep.equal([]);
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### GET `/api/v1/events` — Get All Events (Optional Search)
+  - **Access:** Public
+  - **Query Parameters:**
+    - `search` *(optional)* — Case-insensitive partial match (`ILIKE`) on `title` or `description`. Enable the `search` query param in the **Params** tab to test filtering.
+  - **Success (`200 OK`):**
+    ```json
+    {
+      "success": true,
+      "message": "Events retrieved successfully",
+      "data": []
+    }
+    ```

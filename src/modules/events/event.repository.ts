@@ -29,4 +29,19 @@ async function createEvent(
   return result.rows[0]!;
 }
 
-export const eventRepository = { createEvent };
+async function getAllEvents(search?: string): Promise<TEventResponse[]> {
+  if (search) {
+    const result = await pool.query<TEventResponse>(
+      `SELECT * FROM events
+      WHERE title ILIKE $1 OR description ILIKE $1 ORDER BY created_at DESC`,
+      [`%${search}%`],
+    );
+    return result.rows;
+  }
+  const result = await pool.query<TEventResponse>(
+    'SELECT * FROM events ORDER BY created_at DESC',
+  );
+  return result.rows;
+}
+
+export const eventRepository = { createEvent, getAllEvents };

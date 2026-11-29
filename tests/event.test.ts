@@ -227,4 +227,67 @@ describe('EventHive Events API - Create Event (Endpoint 3)', () => {
     assert.equal(body.success, false);
     assert.ok(Array.isArray(body.errors) && body.errors.length > 0);
   });
+
+  describe('GET /api/v1/events (Endpoint 4)', () => {
+    it('returns all events publicly ordered by created_at DESC (newest first)', async () => {
+      const { status, data: body } = await requestJson('/events', {
+        method: 'GET',
+      });
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Events retrieved successfully');
+      assert.ok(Array.isArray(body.data) && body.data.length >= 3);
+
+      for (let i = 1; i < body.data.length; i++) {
+        const prev = new Date(body.data[i - 1].created_at).getTime();
+        const curr = new Date(body.data[i].created_at).getTime();
+        assert.ok(prev >= curr, 'Events should be ordered newest first');
+      }
+    });
+
+    it('filters events case-insensitively by title via ?search=', async () => {
+      const { status, data: body } = await requestJson(
+        '/events?search=typescript',
+        { method: 'GET' },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.ok(body.data.length >= 1);
+      assert.ok(
+        body.data.some((e: { title: string }) =>
+          e.title.includes('TypeScript Advanced Architecture'),
+        ),
+      );
+    });
+
+    it('filters events by partial match on description via ?search=', async () => {
+      const { status, data: body } = await requestJson(
+        '/events?search=modular',
+        { method: 'GET' },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.ok(body.data.length >= 1);
+      assert.ok(
+        body.data.some((e: { description: string }) =>
+          e.description.toLowerCase().includes('modular'),
+        ),
+      );
+    });
+
+    it('returns 200 with empty array when search matches nothing', async () => {
+      const { status, data: body } = await requestJson(
+        `/events?search=nonexistent_query_${uniqueTag}`,
+        { method: 'GET' },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Events retrieved successfully');
+      assert.deepEqual(body.data, []);
+    });
+  });
 });

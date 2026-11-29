@@ -8,6 +8,7 @@ import { corsOptions } from './config/cors';
 import { globalErrorHandler } from './middleware/error.middleware';
 import { requestLogger } from './middleware/logger.middleware';
 import { authRoutes } from './modules/auth/auth.routes';
+import { eventRoutes } from './modules/events/event.routes';
 import { sendResponse } from './utils/sendResponse';
 const app: Application = express();
 
@@ -20,7 +21,10 @@ app.get('/health', (req: Request, res: Response) => {
   res.status(200).json({ status: 'OK', message: 'Server is healthy' });
 });
 
-const moduleRoutes = [{ path: '/auth', route: authRoutes }];
+const moduleRoutes = [
+  { path: '/auth', route: authRoutes },
+  { path: '/events', route: eventRoutes },
+];
 moduleRoutes.forEach((r) => {
   app.use(`/api/v1${r.path}`, r.route);
 });

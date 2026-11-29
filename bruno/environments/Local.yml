@@ -12,3 +12,7 @@ variables:
     value: securePassword123
   - secret: true
     name: accessToken
+  - name: eventId
+    value:
+      type: number
+      data: "6"

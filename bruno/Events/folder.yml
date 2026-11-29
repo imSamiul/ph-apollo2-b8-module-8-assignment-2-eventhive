@@ -1,0 +1,13 @@
+info:
+  name: Events
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit
+
+docs: |
+  # Events Module (`/api/v1/events`)
+
+  Endpoints for organizing and browsing community events.
+  Run `Auth -> Login` as an organizer first so `{{accessToken}}` is populated in the `Local` environment.

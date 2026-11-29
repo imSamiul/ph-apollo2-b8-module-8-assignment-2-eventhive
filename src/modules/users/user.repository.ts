@@ -6,13 +6,13 @@ import type {
 } from '../../types/user.types';
 
 async function createUser(data: TCreateUserInput): Promise<TUserResponse> {
-  const result = await pool.query<TUserResponse>(
+  const result = await pool.query(
     `INSERT INTO users (name, email, password, role)
      VALUES ($1, $2, $3, $4)
      RETURNING id, name, email, role, created_at, updated_at`,
     [data.name, data.email, data.password, data.role ?? 'attendee'],
   );
-  return result.rows[0]!;
+  return result.rows[0];
 }
 
 async function findByEmail(email: string): Promise<TUserRecord | undefined> {

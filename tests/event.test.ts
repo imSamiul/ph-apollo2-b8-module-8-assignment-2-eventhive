@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import { after, before, describe, it } from 'node:test';
+import app from '../src/app';
+import { initDB, pool } from '../src/db';
+
+let server: Server;
+let baseUrl: string;
+
+const uniqueTag = Date.now();
+const organizerEmail = `org.${uniqueTag}@eventhive-event-test.com`;
+const attendeeEmail = `att.${uniqueTag}@eventhive-event-test.com`;
+const password = 'securePassword123';
+
+let organizerId: number;
+let organizerToken: string;
+let attendeeToken: string;
+
+async function requestJson(
+  path: string,
+  options: { method?: string; body?: unknown; authHeader?: string } = {},
+) {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (options.authHeader !== undefined) {
+    headers.Authorization = options.authHeader;
+  }
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: options.method ?? 'POST',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const data = (await res.json()) as Record<string, any>;
+  return { status: res.status, data };
+}
+
+describe('EventHive Events API - Create Event (Endpoint 3)', () => {
+  before(async () => {
+    await initDB();
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, () => {
+        const address = server.address();
+        if (!address || typeof address === 'string') {
+          throw new Error('Failed to bind ephemeral test port');
+        }
+        baseUrl = `http://127.0.0.1:${address.port}/api/v1`;
+        resolve();
+      });
+    });
+
+    // Seed organizer & attendee users via auth endpoints
+    await requestJson('/auth/signup', {
+      body: {
+        name: 'Sarah Organizer',
+        email: organizerEmail,
+        password,
+        role: 'organizer',
+      },
+    });
+    const orgLogin = await requestJson('/auth/login', {
+      body: { email: organizerEmail, password },
+    });
+    organizerToken = orgLogin.data.data.token;
+    organizerId = orgLogin.data.data.user.id;
+
+    await requestJson('/auth/signup', {
+      body: {
+        name: 'John Attendee',
+        email: attendeeEmail,
+        password,
+        role: 'attendee',
+      },
+    });
+    const attLogin = await requestJson('/auth/login', {
+      body: { email: attendeeEmail, password },
+    });
+    attendeeToken = attLogin.data.data.token;
+  });
+
+  after(async () => {
+    await pool
+      .query(
+        'DELETE FROM users WHERE email LIKE $1',
+        ['%@eventhive-event-test.com'],
+      )
+      .catch(() => {});
+
+    if (server) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+    await pool.end().catch(() => {});
+  });
+
+  const validEventPayload = {
+    title: 'TypeScript Advanced Architecture',
+    description: 'Deep dive into enterprise TS patterns and modular design.',
+    category: 'tech',
+    date: '2026-12-10T10:00:00.000Z',
+    location: 'Dhaka Tech Hub',
+    total_seats: 50,
+    price: 1500.0,
+  };
+
+  it('creates an event with Bearer token and returns 201 with exact shape', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${organizerToken}`,
+      body: validEventPayload,
+    });
+
+    assert.equal(status, 201);
+    assert.equal(body.success, true);
+    assert.equal(body.message, 'Event created successfully');
+    assert.equal(typeof body.data.id, 'number');
+    assert.equal(body.data.title, validEventPayload.title);
+    assert.equal(body.data.description, validEventPayload.description);
+    assert.equal(body.data.category, validEventPayload.category);
+    assert.equal(body.data.location, validEventPayload.location);
+    assert.equal(body.data.total_seats, 50);
+    assert.equal(body.data.available_seats, 50);
+    assert.equal(body.data.price, '1500.00');
+    assert.equal(body.data.organizer_id, organizerId);
+    assert.equal(typeof body.data.created_at, 'string');
+    assert.equal(typeof body.data.updated_at, 'string');
+  });
+
+  it('accepts raw Authorization: <JWT_TOKEN> without Bearer prefix', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: organizerToken,
+      body: {
+        ...validEventPayload,
+        title: 'Raw Token Event',
+        price: 0,
+      },
+    });
+
+    assert.equal(status, 201);
+    assert.equal(body.success, true);
+    assert.equal(body.data.price, '0.00');
+    assert.equal(body.data.organizer_id, organizerId);
+  });
+
+  it('uses organizer_id from JWT even if spoofed in request body', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${organizerToken}`,
+      body: {
+        ...validEventPayload,
+        title: 'Spoof Test Event',
+        organizer_id: 999999,
+      },
+    });
+
+    assert.equal(status, 201);
+    assert.equal(body.data.organizer_id, organizerId);
+  });
+
+  it('returns 401 when Authorization header is missing', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      body: validEventPayload,
+    });
+
+    assert.equal(status, 401);
+    assert.equal(body.success, false);
+  });
+
+  it('returns 401 when JWT token is invalid', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: 'Bearer invalid.jwt.token',
+      body: validEventPayload,
+    });
+
+    assert.equal(status, 401);
+    assert.equal(body.success, false);
+  });
+
+  it('returns 403 when caller has attendee role', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${attendeeToken}`,
+      body: validEventPayload,
+    });
+
+    assert.equal(status, 403);
+    assert.equal(body.success, false);
+  });
+
+  it('returns 400 with field errors when total_seats <= 0, price < 0, or invalid date', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${organizerToken}`,
+      body: {
+        ...validEventPayload,
+        date: 'not-a-date',
+        total_seats: 0,
+        price: -10,
+      },
+    });
+
+    assert.equal(status, 400);
+    assert.equal(body.success, false);
+    assert.ok(Array.isArray(body.errors));
+    const fields = body.errors.map((e: { field: string }) => e.field);
+    assert.ok(fields.includes('date'));
+    assert.ok(fields.includes('total_seats'));
+    assert.ok(fields.includes('price'));
+  });
+
+  it('returns 400 when price has more than 2 decimal places', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${organizerToken}`,
+      body: {
+        ...validEventPayload,
+        price: 10.123,
+      },
+    });
+
+    assert.equal(status, 400);
+    assert.equal(body.success, false);
+    assert.ok(body.errors.some((e: { field: string }) => e.field === 'price'));
+  });
+
+  it('returns 400 when request body is empty', async () => {
+    const { status, data: body } = await requestJson('/events', {
+      authHeader: `Bearer ${organizerToken}`,
+      body: {},
+    });
+
+    assert.equal(status, 400);
+    assert.equal(body.success, false);
+    assert.ok(Array.isArray(body.errors) && body.errors.length > 0);
+  });
+});

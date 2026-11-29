@@ -1,0 +1,18 @@
+import express, { Router } from 'express';
+import { authMiddleware } from '../../middleware/auth.middleware';
+import { authorizeMiddleware } from '../../middleware/authorize.middleware';
+import { validateRequest } from '../../middleware/validate.middleware';
+import { eventController } from './event.controller';
+import { eventSchema } from './event.validation';
+
+const router: Router = express.Router();
+
+router.post(
+  '/',
+  authMiddleware,
+  authorizeMiddleware('organizer'),
+  validateRequest(eventSchema),
+  eventController.createEvent,
+);
+
+export const eventRoutes = router;

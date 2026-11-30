@@ -290,4 +290,52 @@ describe('EventHive Events API - Create Event (Endpoint 3)', () => {
       assert.deepEqual(body.data, []);
     });
   });
+
+  describe('GET /api/v1/events/:id (Endpoint 5)', () => {
+    it('returns 200 with event and organizer { id, name, email }', async () => {
+      const listRes = await requestJson('/events?search=TypeScript', {
+        method: 'GET',
+      });
+      const targetId = listRes.data.data[0].id;
+
+      const { status, data: body } = await requestJson(`/events/${targetId}`, {
+        method: 'GET',
+      });
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Event retrieved successfully');
+      assert.equal(body.data.id, targetId);
+      assert.equal(body.data.organizer_id, organizerId);
+      assert.deepEqual(body.data.organizer, {
+        id: organizerId,
+        name: 'Sarah Organizer',
+        email: organizerEmail,
+      });
+    });
+
+    it('returns 400 for invalid event ID (non-numeric, 0, or negative)', async () => {
+      for (const badId of ['abc', '0', '-5']) {
+        const { status, data: body } = await requestJson(`/events/${badId}`, {
+          method: 'GET',
+        });
+
+        assert.equal(status, 400);
+        assert.equal(body.success, false);
+        assert.equal(body.message, 'Invalid event ID');
+        assert.equal(body.data, undefined);
+      }
+    });
+
+    it('returns 404 when event does not exist', async () => {
+      const { status, data: body } = await requestJson('/events/99999999', {
+        method: 'GET',
+      });
+
+      assert.equal(status, 404);
+      assert.equal(body.success, false);
+      assert.equal(body.message, 'Event not found');
+      assert.equal(body.data, undefined);
+    });
+  });
 });

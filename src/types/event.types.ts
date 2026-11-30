@@ -1,3 +1,5 @@
+import type { TLoginUserResponse } from './user.types';
+
 export type TCreateEventInput = {
   title: string;
   description: string;
@@ -21,4 +23,8 @@ export type TEventResponse = {
   organizer_id: number;
   created_at: Date;
   updated_at: Date;
+};
+
+export type TEventWithOrganizer = TEventResponse & {
+  organizer: Pick<TLoginUserResponse, 'id' | 'name' | 'email'>;
 };

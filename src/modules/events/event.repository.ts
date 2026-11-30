@@ -2,6 +2,7 @@ import { pool } from '../../db';
 import type {
   TCreateEventInput,
   TEventResponse,
+  TEventWithOrganizer,
 } from '../../types/event.types';
 
 async function createEvent(
@@ -44,4 +45,27 @@ async function getAllEvents(search?: string): Promise<TEventResponse[]> {
   return result.rows;
 }
 
-export const eventRepository = { createEvent, getAllEvents };
+async function getEventById(id: number): Promise<TEventWithOrganizer | null> {
+  const result = await pool.query(
+    `SELECT e.*, u.id AS organizer_id, u.name AS organizer_name, u.email AS organizer_email
+     FROM events e
+     JOIN users u ON e.organizer_id = u.id
+     WHERE e.id = $1`,
+    [id],
+  );
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+  const { organizer_name, organizer_email, ...eventData } = row;
+  return {
+    ...eventData,
+    organizer: {
+      id: eventData.organizer_id,
+      name: organizer_name,
+      email: organizer_email,
+    },
+  };
+}
+
+export const eventRepository = { createEvent, getAllEvents, getEventById };

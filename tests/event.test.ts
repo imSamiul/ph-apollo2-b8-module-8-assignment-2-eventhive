@@ -322,7 +322,8 @@ describe('EventHive Events API - Create Event (Endpoint 3)', () => {
 
         assert.equal(status, 400);
         assert.equal(body.success, false);
-        assert.equal(body.message, 'Invalid event ID');
+        assert.equal(body.message, 'Validation Error');
+        assert.ok(body.errors.some((e: { field: string }) => e.field === 'id'));
         assert.equal(body.data, undefined);
       }
     });

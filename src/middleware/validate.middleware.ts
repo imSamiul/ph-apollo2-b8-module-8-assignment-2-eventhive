@@ -11,3 +11,14 @@ export function validateRequest(schema: ZodType) {
     }
   };
 }
+
+export function validateParams(schema: ZodType) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      await schema.parseAsync(req.params);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+}

@@ -2,6 +2,7 @@ import { pool } from '../../db';
 import type {
   TCreateEventInput,
   TEventResponse,
+  TEventUpdatePayload,
   TEventWithOrganizer,
 } from '../../types/event.types';
 
@@ -68,4 +69,43 @@ async function getEventById(id: number): Promise<TEventWithOrganizer | null> {
   };
 }
 
-export const eventRepository = { createEvent, getAllEvents, getEventById };
+async function updateEventById(
+  id: number,
+  payload: TEventUpdatePayload,
+): Promise<TEventResponse | null> {
+  const result = await pool.query<TEventResponse>(
+    `UPDATE events
+     SET
+     title= COALESCE($1, title),
+      description = COALESCE($2, description),
+      category= COALESCE($3, category),
+      date = COALESCE($4, date),
+      location = COALESCE($5, location),
+      total_seats = COALESCE($6, total_seats),
+      available_seats = COALESCE($7, available_seats),
+      price= COALESCE($8, price),
+      updated_at = NOW()
+      WHERE id = $9
+      RETURNING *`,
+    [
+      payload.title ?? null,
+      payload.description ?? null,
+      payload.category ?? null,
+      payload.date ?? null,
+      payload.location ?? null,
+      payload.total_seats ?? null,
+      payload.available_seats ?? null,
+      payload.price ?? null,
+      id,
+    ],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+export const eventRepository = {
+  createEvent,
+  getAllEvents,
+  getEventById,
+  updateEventById,
+};

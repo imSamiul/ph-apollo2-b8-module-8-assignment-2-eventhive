@@ -28,3 +28,9 @@ export type TEventResponse = {
 export type TEventWithOrganizer = TEventResponse & {
   organizer: Pick<TLoginUserResponse, 'id' | 'name' | 'email'>;
 };
+
+export type TUpdateEventInput = Partial<TCreateEventInput>;
+
+export type TEventUpdatePayload = TUpdateEventInput & {
+  available_seats?: number;
+};

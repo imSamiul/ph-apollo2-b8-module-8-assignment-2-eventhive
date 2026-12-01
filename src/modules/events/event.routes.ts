@@ -3,7 +3,7 @@ import { authMiddleware } from '../../middleware/auth.middleware';
 import { authorizeMiddleware } from '../../middleware/authorize.middleware';
 import { validateRequest } from '../../middleware/validate.middleware';
 import { eventController } from './event.controller';
-import { eventSchema } from './event.validation';
+import { eventSchema, updateEventSchema } from './event.validation';
 
 const router: Router = express.Router();
 
@@ -17,5 +17,12 @@ router.post(
 
 router.get('/', eventController.getAllEvents);
 router.get('/:id', eventController.getEventById);
+router.patch(
+  '/:id',
+  authMiddleware,
+  authorizeMiddleware('organizer'),
+  validateRequest(updateEventSchema),
+  eventController.updateEvent,
+);
 
 export const eventRoutes = router;

@@ -338,4 +338,192 @@ describe('EventHive Events API - Create Event (Endpoint 3)', () => {
       assert.equal(body.data, undefined);
     });
   });
+
+  describe('PATCH /api/v1/events/:id (Endpoint 6)', () => {
+    let updateEventId: number;
+    let otherOrganizerToken: string;
+    let attendeeId: number;
+
+    before(async () => {
+      const createRes = await requestJson('/events', {
+        method: 'POST',
+        authHeader: `Bearer ${organizerToken}`,
+        body: {
+          title: 'Original Event Title',
+          description: 'Original description.',
+          category: 'tech',
+          date: '2026-12-20T10:00:00.000Z',
+          location: 'Dhaka',
+          total_seats: 50,
+          price: 1500,
+        },
+      });
+      updateEventId = createRes.data.data.id;
+
+      const otherOrgEmail = `other.org.${uniqueTag}@eventhive-event-test.com`;
+      await requestJson('/auth/signup', {
+        body: {
+          name: 'Other Organizer',
+          email: otherOrgEmail,
+          password,
+          role: 'organizer',
+        },
+      });
+      const otherLogin = await requestJson('/auth/login', {
+        body: { email: otherOrgEmail, password },
+      });
+      otherOrganizerToken = otherLogin.data.data.token;
+
+      const attRes = await pool.query<{ id: number }>(
+        'SELECT id FROM users WHERE email = $1',
+        [attendeeEmail],
+      );
+      attendeeId = attRes.rows[0]!.id;
+    });
+
+    it('updates provided fields and available_seats when no tickets are sold (200)', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${organizerToken}`,
+          body: {
+            title: 'TypeScript Masterclass',
+            total_seats: 60,
+          },
+        },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Event updated successfully');
+      assert.equal(body.data.title, 'TypeScript Masterclass');
+      assert.equal(body.data.description, 'Original description.');
+      assert.equal(body.data.total_seats, 60);
+      assert.equal(body.data.available_seats, 60);
+    });
+
+    it('keeps available_seats unchanged when total_seats is omitted (200)', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          authHeader: organizerToken, // also verifies raw token
+          body: { price: 2000 },
+        },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.data.price, '2000.00');
+      assert.equal(body.data.total_seats, 60);
+      assert.equal(body.data.available_seats, 60);
+    });
+
+    it('recalculates available_seats from confirmed bookings only and rejects total_seats < sold (200 & 400)', async () => {
+      // Seed 10 confirmed + 5 cancelled tickets
+      await pool.query(
+        `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
+         VALUES ($1, $2, 10, 20000.00, 'confirmed'),
+                ($1, $2, 5, 10000.00, 'cancelled')`,
+        [updateEventId, attendeeId],
+      );
+
+      // Update total_seats to 70 -> available_seats = 70 - 10 = 60
+      const okRes = await requestJson(`/events/${updateEventId}`, {
+        method: 'PATCH',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { total_seats: 70 },
+      });
+      assert.equal(okRes.status, 200);
+      assert.equal(okRes.data.data.total_seats, 70);
+      assert.equal(okRes.data.data.available_seats, 60);
+
+      // Update total_seats to 5 (< 10 confirmed sold) -> 400 Bad Request
+      const badRes = await requestJson(`/events/${updateEventId}`, {
+        method: 'PATCH',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { total_seats: 5 },
+      });
+      assert.equal(badRes.status, 400);
+      assert.equal(badRes.data.success, false);
+    });
+
+    it('returns 400 when request body is empty', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${organizerToken}`,
+          body: {},
+        },
+      );
+
+      assert.equal(status, 400);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 400 for invalid event ID', async () => {
+      const { status, data: body } = await requestJson('/events/abc', {
+        method: 'PATCH',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { title: 'Updated' },
+      });
+
+      assert.equal(status, 400);
+      assert.equal(body.success, false);
+      assert.equal(body.data, undefined);
+    });
+
+    it('returns 401 when Authorization header is missing', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          body: { title: 'Updated' },
+        },
+      );
+
+      assert.equal(status, 401);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 403 when caller is an attendee', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${attendeeToken}`,
+          body: { title: 'Updated' },
+        },
+      );
+
+      assert.equal(status, 403);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 403 when a different organizer tries to update the event', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${updateEventId}`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${otherOrganizerToken}`,
+          body: { title: 'Hijacked Title' },
+        },
+      );
+
+      assert.equal(status, 403);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 404 when event does not exist', async () => {
+      const { status, data: body } = await requestJson('/events/99999999', {
+        method: 'PATCH',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { title: 'Missing Event' },
+      });
+
+      assert.equal(status, 404);
+      assert.equal(body.success, false);
+    });
+  });
 });

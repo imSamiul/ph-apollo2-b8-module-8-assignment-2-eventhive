@@ -1,0 +1,98 @@
+info:
+  name: Update Event
+  type: http
+  seq: 4
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/events/{{eventId}}"
+  body:
+    type: json
+    data: |-
+      {
+        "title": "TypeScript Masterclass",
+        "total_seats": 60
+      }
+
+      // 2. Success - Update price only (available_seats unchanged) (200):
+      // {
+      //   "price": 2000.00
+      // }
+
+      // 3. Failure - Empty body (400):
+      // {}
+
+      // 4. Failure - total_seats below confirmed tickets sold (400):
+      // {
+      //   "total_seats": 1
+      // }
+
+      // 5. Failure - Invalid field values (400):
+      // {
+      //   "total_seats": 0,
+      //   "price": -10
+      // }
+
+      // Note: To test 401, set Auth tab to "No Auth" or invalid token.
+      // Note: To test 403, log in as an attendee or a different organizer.
+      // Note: To test 404, replace {{eventId}} with 999999.
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Update Event Success (200)
+        test("Status is 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("Returns updated event matching spec", function () {
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          expect(body.message).to.equal("Event updated successfully");
+          expect(body.data.id).to.be.a("number");
+          expect(body.data.title).to.equal("TypeScript Masterclass");
+          expect(body.data.total_seats).to.equal(60);
+          expect(body.data.updated_at).to.be.a("string");
+        });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 3-5: Validation / Seat Adjustment Errors (400)
+        // test("Status is 400 Bad Request", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 6: Missing/Invalid Token (401)
+        // test("Status is 401 Unauthorized", function () {
+        //   expect(res.getStatus()).to.equal(401);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 7: Not Owner / Not Organizer (403)
+        // test("Status is 403 Forbidden", function () {
+        //   expect(res.getStatus()).to.equal(403);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 8: Event Not Found (404)
+        // test("Status is 404 Not Found", function () {
+        //   expect(res.getStatus()).to.equal(404);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### PATCH `/api/v1/events/:id` — Update Event
+  - **Access:** Protected (`organizer` who created the event)
+  - **Headers:** `Authorization: Bearer <JWT_TOKEN>` (or `Authorization: <JWT_TOKEN>`)
+  - **Updatable Fields:** `title`, `description`, `category`, `date`, `location`, `total_seats`, `price` (at least one required).
+  - **Seat Adjustment Rule:** When `total_seats` is updated, `available_seats = new_total_seats - confirmed_sold`. Rejects with `400` if `new_total_seats < confirmed_sold`.
+  - **Error Cases:** `400` validation / empty body / `total_seats` below sold · `401` · `403` not owner · `404` event not found

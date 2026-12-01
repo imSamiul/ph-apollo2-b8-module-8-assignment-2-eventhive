@@ -37,3 +37,9 @@ export const eventSchema = z.object({
       message: 'Price can have at most 2 decimal places',
     }),
 });
+
+export const updateEventSchema = eventSchema
+  .partial()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'At least one field must be provided for update',
+  });

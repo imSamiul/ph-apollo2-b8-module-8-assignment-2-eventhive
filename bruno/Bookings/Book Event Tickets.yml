@@ -1,0 +1,97 @@
+info:
+  name: Book Event Tickets
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/bookings"
+  body:
+    type: json
+    data: |-
+      {
+        "event_id": {{eventId}},
+        "tickets_booked": 5
+      }
+
+      // 2. Failure - Insufficient seats (400):
+      // {
+      //   "event_id": {{eventId}},
+      //   "tickets_booked": 9999
+      // }
+
+      // 3. Failure - Non-existent event (404):
+      // {
+      //   "event_id": 999999,
+      //   "tickets_booked": 1
+      // }
+
+      // 4. Failure - Invalid body (400):
+      // {}
+
+      // Note: To test 401, set Auth tab to "No Auth" or invalid token.
+      // Note: To test 403, log in as the organizer who created {{eventId}}.
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201 && res.getBody()?.data?.id) {
+          bru.setEnvVar("bookingId", res.getBody().data.id);
+        }
+    - type: tests
+      code: |-
+        // Active Case 1: Book Tickets Success (201)
+        // test("Status is 201 Created", function () {
+        //   expect(res.getStatus()).to.equal(201);
+        // });
+
+        // test("Returns confirmed booking with total_price string", function () {
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(true);
+        //   expect(body.message).to.equal("Tickets booked successfully");
+        //   expect(body.data.id).to.be.a("number");
+        //   expect(body.data.tickets_booked).to.equal(2);
+        //   expect(body.data.total_price).to.be.a("string");
+        //   expect(body.data.status).to.equal("confirmed");
+        // });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2 & 4: Validation / Insufficient Seats / Past Event (400)
+        // test("Status is 400 Bad Request", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 5: Missing/Invalid Token (401)
+        // test("Status is 401 Unauthorized", function () {
+        //   expect(res.getStatus()).to.equal(401);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 6: Organizer Booking Own Event (403)
+        // test("Status is 403 Forbidden", function () {
+        //   expect(res.getStatus()).to.equal(403);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 3: Event Not Found (404)
+        // test("Status is 404 Not Found", function () {
+        //   expect(res.getStatus()).to.equal(404);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### POST `/api/v1/bookings` — Book Event Tickets
+  - **Access:** Protected (`attendee` or `organizer`, except the event's own organizer)
+  - **Headers:** `Authorization: Bearer <JWT_TOKEN>` (or `Authorization: <JWT_TOKEN>`)
+  - **Success (`201 Created`):** Decrements `available_seats`, creates a `confirmed` booking, and saves `data.id` to `bookingId`.
+  - **Error Cases:** `400` validation / insufficient seats / past event · `401` · `403` organizer booking own event · `404` event not found

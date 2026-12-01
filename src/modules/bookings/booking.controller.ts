@@ -1,0 +1,29 @@
+import type { NextFunction, Request, Response } from 'express';
+import { sendResponse } from '../../utils/sendResponse';
+import { bookingService } from './booking.service';
+
+async function bookEventTicket(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const booking = await bookingService.createBookingInDB({
+      event_id: req.body.event_id,
+      attendee_id: req.user!.id,
+      tickets_booked: req.body.tickets_booked,
+    });
+    return sendResponse(res, {
+      success: true,
+      statusCode: 201,
+      message: 'Tickets booked successfully',
+      data: booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export const bookingController = {
+  bookEventTicket,
+};

@@ -1,0 +1,13 @@
+info:
+  name: Bookings
+  type: folder
+  seq: 4
+
+request:
+  auth: inherit
+
+docs: |
+  # Bookings Module (`/api/v1/bookings`)
+
+  Protected endpoints for booking tickets, viewing booking history, and cancelling bookings.
+  Log in as an `attendee` (or another `organizer`) so `{{accessToken}}` is populated in the `Local` environment.

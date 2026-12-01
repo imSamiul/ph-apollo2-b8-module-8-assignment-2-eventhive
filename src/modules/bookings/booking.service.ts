@@ -1,0 +1,47 @@
+import { AppError } from '../../errors/AppError';
+import type { TCreateTicketBookingResponse } from '../../types/booking.types';
+import { eventRepository } from '../events/event.repository';
+import { bookingRepository } from './booking.repository';
+
+async function createBookingInDB(payload: {
+  event_id: number;
+  attendee_id: number;
+  tickets_booked: number;
+}): Promise<TCreateTicketBookingResponse> {
+  const existingEvent = await eventRepository.getEventById(payload.event_id);
+  if (!existingEvent) {
+    throw new AppError(404, 'Event not found');
+  }
+  if (existingEvent.organizer_id === payload.attendee_id) {
+    throw new AppError(
+      403,
+      'Organizers cannot book tickets for their own events',
+    );
+  }
+  if (new Date(existingEvent.date).getTime() <= Date.now()) {
+    throw new AppError(400, 'Cannot book tickets for past events');
+  }
+  if (existingEvent.available_seats < payload.tickets_booked) {
+    throw new AppError(400, 'Insufficient available seats for this event');
+  }
+
+  const totalPrice = Number(
+    (Number(existingEvent.price) * payload.tickets_booked).toFixed(2),
+  );
+  const newAvailableSeats = existingEvent.available_seats - payload.tickets_booked;
+
+  await eventRepository.updateEventById(payload.event_id, {
+    available_seats: newAvailableSeats,
+  });
+
+  return bookingRepository.createTicketBooking({
+    event_id: payload.event_id,
+    attendee_id: payload.attendee_id,
+    tickets_booked: payload.tickets_booked,
+    total_price: totalPrice,
+  });
+}
+
+export const bookingService = {
+  createBookingInDB,
+};

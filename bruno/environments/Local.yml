@@ -7,7 +7,7 @@ variables:
   - name: baseUrl
     value: "{{host}}/api/{{version}}"
   - name: testEmail
-    value: sarah@eventhive.com
+    value: john@eventhive.com
   - name: testPassword
     value: securePassword123
   - secret: true
@@ -15,4 +15,8 @@ variables:
   - name: eventId
     value:
       type: number
-      data: "6"
+      data: "5"
+  - name: bookingId
+    value:
+      type: number
+      data: "37"

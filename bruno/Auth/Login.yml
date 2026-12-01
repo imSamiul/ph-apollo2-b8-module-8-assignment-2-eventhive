@@ -9,10 +9,10 @@ http:
   body:
     type: json
     data: |-
-      // {
-      //   "email": "{{testEmail}}",
-      //   "password": "{{testPassword}}"
-      // }
+      {
+        "email": "{{testEmail}}",
+        "password": "{{testPassword}}"
+      }
 
       // 2. Success - Case-Insensitive / Padded Email (200):
       // {

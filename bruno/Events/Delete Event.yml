@@ -1,0 +1,65 @@
+info:
+  name: Delete Event
+  type: http
+  seq: 5
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/events/{{eventId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Delete Event Success (200)
+        // test("Status is 200 OK", function () {
+        //   expect(res.getStatus()).to.equal(200);
+        // });
+
+        // test("Returns deleted response with data: null", function () {
+        //   const body = res.getBody();
+        //   expect(body.success).to.equal(true);
+        //   expect(body.message).to.equal("Event deleted successfully");
+        //   expect(body.data).to.equal(null);
+        // });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2: Event Has Confirmed Bookings or Invalid ID (400)
+        // test("Status is 400 Bad Request", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 3: Missing/Invalid Token (401)
+        // test("Status is 401 Unauthorized", function () {
+        //   expect(res.getStatus()).to.equal(401);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 4: Not Owner / Not Organizer (403)
+        // test("Status is 403 Forbidden", function () {
+        //   expect(res.getStatus()).to.equal(403);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 5: Event Not Found (404)
+        // test("Status is 404 Not Found", function () {
+        //   expect(res.getStatus()).to.equal(404);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
+
+docs: |
+  ### DELETE `/api/v1/events/:id` — Delete Event
+  - **Access:** Protected (`organizer` who created the event)
+  - **Headers:** `Authorization: Bearer <JWT_TOKEN>` (or `Authorization: <JWT_TOKEN>`)
+  - **Business Rule:** Blocks deletion with `400` if any `confirmed` bookings exist. Cancelled bookings are cascade-deleted with the event.
+  - **Success (`200 OK`):** `{ "success": true, "message": "Event deleted successfully", "data": null }`
+  - **Error Cases:** `400` confirmed bookings / invalid ID · `401` · `403` not owner · `404` event not found

@@ -65,9 +65,34 @@ async function updateEventInDB(
 
   return updatedEvent;
 }
+
+async function deleteEventFromDB(
+  eventId: number,
+  organizerId: number,
+): Promise<void> {
+  const existingEvent = await eventRepository.getEventById(eventId);
+  if (!existingEvent) {
+    throw new AppError(404, 'Event not found');
+  }
+  if (existingEvent.organizer_id !== organizerId) {
+    throw new AppError(403, 'You are not authorized to delete this event');
+  }
+  const confirmedTickets =
+    await bookingRepository.getConfirmedTicketsCountByEventId(eventId);
+  if (confirmedTickets > 0) {
+    throw new AppError(
+      400,
+      `Cannot delete event with confirmed bookings (${confirmedTickets} tickets sold)`,
+    );
+  }
+
+  await eventRepository.deleteEventById(eventId);
+}
+
 export const eventService = {
   createEventInDB,
   getAllEventsFromDB,
   getEventByIdFromDB,
   updateEventInDB,
+  deleteEventFromDB,
 };

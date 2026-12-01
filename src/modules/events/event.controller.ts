@@ -82,9 +82,30 @@ async function updateEvent(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+async function deleteEvent(req: Request, res: Response, next: NextFunction) {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new AppError(400, 'Invalid event ID');
+    }
+    const organizerId = req.user!.id;
+    await eventService.deleteEventFromDB(id, organizerId);
+    return sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: 'Event deleted successfully',
+      data: null,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export const eventController = {
   createEvent,
   getAllEvents,
   getEventById,
   updateEvent,
+  deleteEvent,
 };

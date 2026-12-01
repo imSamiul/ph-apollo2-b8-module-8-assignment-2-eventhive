@@ -103,9 +103,15 @@ async function updateEventById(
   return result.rows[0] ?? null;
 }
 
+async function deleteEventById(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM events WHERE id = $1', [id]);
+  return (result.rowCount ?? 0) > 0;
+}
+
 export const eventRepository = {
   createEvent,
   getAllEvents,
   getEventById,
   updateEventById,
+  deleteEventById,
 };

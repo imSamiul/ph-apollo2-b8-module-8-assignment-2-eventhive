@@ -526,4 +526,182 @@ describe('EventHive Events API - Create Event (Endpoint 3)', () => {
       assert.equal(body.success, false);
     });
   });
+
+  describe('DELETE /api/v1/events/:id (Endpoint 7)', () => {
+    let deleteEventId: number;
+    let cancelledOnlyEventId: number;
+    let confirmedBookingEventId: number;
+    let otherOrganizerToken: string;
+    let attendeeId: number;
+
+    before(async () => {
+      const createRes1 = await requestJson('/events', {
+        method: 'POST',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { ...validEventPayload, title: 'Delete Plain Event' },
+      });
+      deleteEventId = createRes1.data.data.id;
+
+      const createRes2 = await requestJson('/events', {
+        method: 'POST',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { ...validEventPayload, title: 'Delete Cancelled Only Event' },
+      });
+      cancelledOnlyEventId = createRes2.data.data.id;
+
+      const createRes3 = await requestJson('/events', {
+        method: 'POST',
+        authHeader: `Bearer ${organizerToken}`,
+        body: { ...validEventPayload, title: 'Delete Confirmed Event' },
+      });
+      confirmedBookingEventId = createRes3.data.data.id;
+
+      const otherOrgEmail = `del.other.org.${uniqueTag}@eventhive-event-test.com`;
+      await requestJson('/auth/signup', {
+        body: {
+          name: 'Delete Other Organizer',
+          email: otherOrgEmail,
+          password,
+          role: 'organizer',
+        },
+      });
+      const otherLogin = await requestJson('/auth/login', {
+        body: { email: otherOrgEmail, password },
+      });
+      otherOrganizerToken = otherLogin.data.data.token;
+
+      const attRes = await pool.query<{ id: number }>(
+        'SELECT id FROM users WHERE email = $1',
+        [attendeeEmail],
+      );
+      attendeeId = attRes.rows[0]!.id;
+
+      await pool.query(
+        `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
+         VALUES ($1, $2, 2, 3000.00, 'cancelled'),
+                ($3, $2, 1, 1500.00, 'confirmed')`,
+        [cancelledOnlyEventId, attendeeId, confirmedBookingEventId],
+      );
+    });
+
+    it('returns 400 when event has confirmed bookings', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${confirmedBookingEventId}`,
+        {
+          method: 'DELETE',
+          authHeader: `Bearer ${organizerToken}`,
+        },
+      );
+
+      assert.equal(status, 400);
+      assert.equal(body.success, false);
+
+      // Event should still exist
+      const checkRes = await requestJson(`/events/${confirmedBookingEventId}`, {
+        method: 'GET',
+      });
+      assert.equal(checkRes.status, 200);
+    });
+
+    it('returns 400 for invalid event ID', async () => {
+      const { status, data: body } = await requestJson('/events/abc', {
+        method: 'DELETE',
+        authHeader: `Bearer ${organizerToken}`,
+      });
+
+      assert.equal(status, 400);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 401 when Authorization header is missing', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${deleteEventId}`,
+        { method: 'DELETE' },
+      );
+
+      assert.equal(status, 401);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 403 when caller is an attendee', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${deleteEventId}`,
+        {
+          method: 'DELETE',
+          authHeader: `Bearer ${attendeeToken}`,
+        },
+      );
+
+      assert.equal(status, 403);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 403 when a different organizer tries to delete the event', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${deleteEventId}`,
+        {
+          method: 'DELETE',
+          authHeader: `Bearer ${otherOrganizerToken}`,
+        },
+      );
+
+      assert.equal(status, 403);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 404 when event does not exist', async () => {
+      const { status, data: body } = await requestJson('/events/99999999', {
+        method: 'DELETE',
+        authHeader: `Bearer ${organizerToken}`,
+      });
+
+      assert.equal(status, 404);
+      assert.equal(body.success, false);
+    });
+
+    it('deletes event with no bookings and returns 200 with data: null', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${deleteEventId}`,
+        {
+          method: 'DELETE',
+          authHeader: `Bearer ${organizerToken}`,
+        },
+      );
+
+      assert.equal(status, 200);
+      assert.deepEqual(body, {
+        success: true,
+        message: 'Event deleted successfully',
+        data: null,
+      });
+
+      const checkRes = await requestJson(`/events/${deleteEventId}`, {
+        method: 'GET',
+      });
+      assert.equal(checkRes.status, 404);
+    });
+
+    it('deletes event with only cancelled bookings and cascades booking removal (200)', async () => {
+      const { status, data: body } = await requestJson(
+        `/events/${cancelledOnlyEventId}`,
+        {
+          method: 'DELETE',
+          authHeader: organizerToken, // also verifies raw token
+        },
+      );
+
+      assert.equal(status, 200);
+      assert.deepEqual(body, {
+        success: true,
+        message: 'Event deleted successfully',
+        data: null,
+      });
+
+      const bookingCheck = await pool.query(
+        'SELECT id FROM bookings WHERE event_id = $1',
+        [cancelledOnlyEventId],
+      );
+      assert.equal(bookingCheck.rows.length, 0);
+    });
+  });
 });

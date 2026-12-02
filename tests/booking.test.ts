@@ -310,4 +310,144 @@ describe('EventHive Bookings API - Book Tickets (Endpoint 8)', () => {
       assert.equal(invalid.data.success, false);
     });
   });
+
+  describe('PATCH /api/v1/bookings/:id/cancel (Endpoint 10)', () => {
+    let cancelTargetBookingId: number;
+    let pastBookingId: number;
+
+    before(async () => {
+      // Create a fresh booking for attendee to cancel
+      const bookRes = await requestJson('/bookings', {
+        authHeader: `Bearer ${attendeeToken}`,
+        body: { event_id: futureEventId, tickets_booked: 2 },
+      });
+      cancelTargetBookingId = bookRes.data.data.id;
+
+      // Seed a confirmed booking on pastEventId to test past-event cancellation block
+      const pastBookRes = await pool.query<{ id: number }>(
+        `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
+         VALUES ($1, $2, 1, 500.00, 'confirmed')
+         RETURNING id`,
+        [pastEventId, attendeeId],
+      );
+      pastBookingId = pastBookRes.rows[0]!.id;
+    });
+
+    it('returns 401 when Authorization header is missing or invalid', async () => {
+      const missing = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        { method: 'PATCH' },
+      );
+      assert.equal(missing.status, 401);
+
+      const invalid = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        { method: 'PATCH', authHeader: 'Bearer bad.token' },
+      );
+      assert.equal(invalid.status, 401);
+    });
+
+    it('returns 400 for invalid booking ID', async () => {
+      for (const badId of ['abc', '0']) {
+        const { status, data: body } = await requestJson(
+          `/bookings/${badId}/cancel`,
+          {
+            method: 'PATCH',
+            authHeader: `Bearer ${attendeeToken}`,
+          },
+        );
+        assert.equal(status, 400);
+        assert.equal(body.success, false);
+      }
+    });
+
+    it('returns 404 when booking does not exist', async () => {
+      const { status, data: body } = await requestJson(
+        '/bookings/99999999/cancel',
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${attendeeToken}`,
+        },
+      );
+      assert.equal(status, 404);
+      assert.equal(body.success, false);
+    });
+
+    it('returns 403 when another user tries to cancel the booking', async () => {
+      // User with 0 bookings
+      const orgAttempt = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${organizerToken}`,
+        },
+      );
+      assert.equal(orgAttempt.status, 403);
+
+      // User who has their own bookings
+      const otherAttempt = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${otherOrganizerToken}`,
+        },
+      );
+      assert.equal(otherAttempt.status, 403);
+    });
+
+    it('returns 400 when trying to cancel a booking for a past event', async () => {
+      const { status, data: body } = await requestJson(
+        `/bookings/${pastBookingId}/cancel`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${attendeeToken}`,
+        },
+      );
+      assert.equal(status, 400);
+      assert.equal(body.success, false);
+    });
+
+    it('cancels booking, restores available_seats, and returns 200 (and 409 on retry)', async () => {
+      const beforeEvent = await requestJson(`/events/${futureEventId}`, {
+        method: 'GET',
+      });
+      const seatsBefore = beforeEvent.data.data.available_seats;
+
+      const { status, data: body } = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        {
+          method: 'PATCH',
+          authHeader: attendeeToken, // also verifies raw token
+        },
+      );
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Booking cancelled successfully');
+      assert.equal(body.data.id, cancelTargetBookingId);
+      assert.equal(body.data.event_id, futureEventId);
+      assert.equal(body.data.attendee_id, attendeeId);
+      assert.equal(body.data.tickets_booked, 2);
+      assert.equal(body.data.total_price, '3000.00');
+      assert.equal(body.data.status, 'cancelled');
+      assert.equal(typeof body.data.created_at, 'string');
+      assert.equal(typeof body.data.updated_at, 'string');
+
+      const afterEvent = await requestJson(`/events/${futureEventId}`, {
+        method: 'GET',
+      });
+      assert.equal(afterEvent.data.data.available_seats, seatsBefore + 2);
+
+      // Re-cancelling should return 409 Conflict
+      const retry = await requestJson(
+        `/bookings/${cancelTargetBookingId}/cancel`,
+        {
+          method: 'PATCH',
+          authHeader: `Bearer ${attendeeToken}`,
+        },
+      );
+      assert.equal(retry.status, 409);
+      assert.equal(retry.data.success, false);
+    });
+  });
 });

@@ -43,8 +43,25 @@ async function getBookingsByUserId(
     next(error);
   }
 }
+async function cancelBooking(req: Request, res: Response, next: NextFunction) {
+  try {
+    const booking = await bookingService.cancelBookingFromDB(
+      req.user!.id,
+      Number(req.params.id),
+    );
+    return sendResponse(res, {
+      success: true,
+      statusCode: 200,
+      message: 'Booking cancelled successfully',
+      data: booking,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
 export const bookingController = {
   bookEventTicket,
   getBookingsByUserId,
+  cancelBooking,
 };

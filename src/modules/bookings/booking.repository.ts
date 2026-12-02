@@ -68,8 +68,32 @@ async function getBookingsByUserId(
     created_at: row.created_at,
   }));
 }
+
+async function getBookingById(
+  bookingId: number,
+): Promise<TCreateTicketBookingResponse> {
+  const result = await pool.query(`SELECT * FROM bookings WHERE id = $1`, [
+    bookingId,
+  ]);
+  return result.rows[0];
+}
+
+async function cancelBooking(
+  bookingId: number,
+): Promise<TCreateTicketBookingResponse> {
+  const result = await pool.query(
+    `UPDATE bookings
+     SET status = 'cancelled', updated_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [bookingId],
+  );
+  return result.rows[0];
+}
 export const bookingRepository = {
   getConfirmedTicketsCountByEventId,
   createTicketBooking,
   getBookingsByUserId,
+  getBookingById,
+  cancelBooking,
 };

@@ -1,0 +1,72 @@
+info:
+  name: Cancel Booking
+  type: http
+  seq: 3
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        // Active Case 1: Cancel Booking Success (200)
+        test("Status is 200 OK", function () {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+        test("Returns cancelled booking matching spec", function () {
+          const body = res.getBody();
+          expect(body.success).to.equal(true);
+          expect(body.message).to.equal("Booking cancelled successfully");
+          expect(body.data.id).to.be.a("number");
+          expect(body.data.status).to.equal("cancelled");
+          expect(body.data.total_price).to.be.a("string");
+          expect(body.data.updated_at).to.be.a("string");
+        });
+
+        // --- Commented-out Additional Test Cases ---
+        // Case 2: Invalid ID or Past Event (400)
+        // test("Status is 400 Bad Request", function () {
+        //   expect(res.getStatus()).to.equal(400);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 3: Missing/Invalid Token (401) -> set Auth tab to "No Auth"
+        // test("Status is 401 Unauthorized", function () {
+        //   expect(res.getStatus()).to.equal(401);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 4: Booking Belongs to Another User (403)
+        // test("Status is 403 Forbidden", function () {
+        //   expect(res.getStatus()).to.equal(403);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 5: Booking Not Found (404) -> replace {{bookingId}} with 999999
+        // test("Status is 404 Not Found", function () {
+        //   expect(res.getStatus()).to.equal(404);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+        // Case 6: Already Cancelled (409) -> send same request twice
+        // test("Status is 409 Conflict", function () {
+        //   expect(res.getStatus()).to.equal(409);
+        //   expect(res.getBody().success).to.equal(false);
+        // });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  ### PATCH `/api/v1/bookings/:id/cancel` — Cancel Booking
+  - **Access:** Protected (booking owner only)
+  - **Headers:** `Authorization: Bearer <JWT_TOKEN>` (or `Authorization: <JWT_TOKEN>`)
+  - **Success (`200 OK`):** Updates `status` to `"cancelled"`, refreshes `updated_at`, and restores `tickets_booked` to `events.available_seats`.
+  - **Error Cases:** `400` invalid ID / past event · `401` · `403` not owner · `404` booking not found · `409` already cancelled

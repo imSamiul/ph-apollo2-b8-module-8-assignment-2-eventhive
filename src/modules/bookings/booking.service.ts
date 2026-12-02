@@ -52,7 +52,37 @@ async function getBookingsByUserIdFromDB(
   return bookingRepository.getBookingsByUserId(userId);
 }
 
+async function cancelBookingFromDB(
+  userId: number,
+  bookingId: number,
+): Promise<TCreateTicketBookingResponse> {
+  const bookingDetails = await bookingRepository.getBookingById(bookingId);
+  if (!bookingDetails) {
+    throw new AppError(404, 'Booking not found');
+  }
+  if (bookingDetails.attendee_id !== userId) {
+    throw new AppError(403, 'You are not authorized to cancel this booking');
+  }
+  if (bookingDetails.status === 'cancelled') {
+    throw new AppError(409, 'Booking is already cancelled');
+  }
+
+  const event = await eventRepository.getEventById(bookingDetails.event_id);
+  if (!event) {
+    throw new AppError(404, 'Event not found');
+  }
+  if (new Date(event.date).getTime() <= Date.now()) {
+    throw new AppError(400, 'Cannot cancel booking for past events');
+  }
+
+  await eventRepository.updateEventById(bookingDetails.event_id, {
+    available_seats: event.available_seats + bookingDetails.tickets_booked,
+  });
+  return bookingRepository.cancelBooking(bookingDetails.id);
+}
+
 export const bookingService = {
   createBookingInDB,
   getBookingsByUserIdFromDB,
+  cancelBookingFromDB,
 };

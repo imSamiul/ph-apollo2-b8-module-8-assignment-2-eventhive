@@ -29,10 +29,12 @@ export const eventSchema = z.object({
   total_seats: z
     .number({ error: 'Total seats must be a number' })
     .int('Total seats must be an integer')
-    .positive('Total seats must be a positive number'),
+    .positive('Total seats must be a positive number')
+    .max(2147483647, 'Total seats exceeds maximum allowed limit'),
   price: z
     .number({ error: 'Price must be a number' })
     .nonnegative('Price must be a non-negative number')
+    .max(99999999.99, 'Price exceeds maximum allowed limit')
     .refine((val) => Number(val.toFixed(2)) === val, {
       message: 'Price can have at most 2 decimal places',
     }),

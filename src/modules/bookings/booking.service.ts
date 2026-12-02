@@ -1,5 +1,8 @@
 import { AppError } from '../../errors/AppError';
-import type { TCreateTicketBookingResponse } from '../../types/booking.types';
+import type {
+  TBookingWithEvent,
+  TCreateTicketBookingResponse,
+} from '../../types/booking.types';
 import { eventRepository } from '../events/event.repository';
 import { bookingRepository } from './booking.repository';
 
@@ -28,7 +31,8 @@ async function createBookingInDB(payload: {
   const totalPrice = Number(
     (Number(existingEvent.price) * payload.tickets_booked).toFixed(2),
   );
-  const newAvailableSeats = existingEvent.available_seats - payload.tickets_booked;
+  const newAvailableSeats =
+    existingEvent.available_seats - payload.tickets_booked;
 
   await eventRepository.updateEventById(payload.event_id, {
     available_seats: newAvailableSeats,
@@ -42,6 +46,13 @@ async function createBookingInDB(payload: {
   });
 }
 
+async function getBookingsByUserIdFromDB(
+  userId: number,
+): Promise<TBookingWithEvent[]> {
+  return bookingRepository.getBookingsByUserId(userId);
+}
+
 export const bookingService = {
   createBookingInDB,
+  getBookingsByUserIdFromDB,
 };

@@ -24,6 +24,27 @@ async function bookEventTicket(
   }
 }
 
+async function getBookingsByUserId(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const bookings = await bookingService.getBookingsByUserIdFromDB(
+      req.user!.id,
+    );
+    return sendResponse(res, {
+      success: true,
+      statusCode: 200,
+      message: 'Bookings retrieved successfully',
+      data: bookings,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export const bookingController = {
   bookEventTicket,
+  getBookingsByUserId,
 };

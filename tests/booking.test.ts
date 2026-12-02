@@ -232,4 +232,82 @@ describe('EventHive Bookings API - Book Tickets (Endpoint 8)', () => {
     assert.equal(invalid.status, 401);
     assert.equal(invalid.data.success, false);
   });
+
+  describe('GET /api/v1/bookings (Endpoint 9)', () => {
+    it('returns only the authenticated user bookings newest first with nested event object (200)', async () => {
+      // Book a second time as attendee so we have 2 bookings to verify DESC ordering
+      await requestJson('/bookings', {
+        authHeader: `Bearer ${attendeeToken}`,
+        body: { event_id: futureEventId, tickets_booked: 1 },
+      });
+
+      const { status, data: body } = await requestJson('/bookings', {
+        method: 'GET',
+        authHeader: `Bearer ${attendeeToken}`,
+      });
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Bookings retrieved successfully');
+      assert.ok(Array.isArray(body.data));
+      assert.equal(body.data.length, 2); // excludes otherOrganizerToken's booking
+
+      // Newest first (tickets_booked: 1 was created second, tickets_booked: 2 first)
+      assert.equal(body.data[0].tickets_booked, 1);
+      assert.equal(body.data[0].total_price, '1500.00');
+      assert.equal(body.data[1].tickets_booked, 2);
+      assert.equal(body.data[1].total_price, '3000.00');
+
+      const item = body.data[0];
+      assert.equal(typeof item.id, 'number');
+      assert.equal(item.status, 'confirmed');
+      assert.equal(typeof item.created_at, 'string');
+      assert.deepEqual(Object.keys(item.event).sort(), [
+        'date',
+        'id',
+        'location',
+        'title',
+      ]);
+      assert.equal(item.event.id, futureEventId);
+      assert.equal(item.event.title, 'Future Booking Event');
+      assert.equal(item.event.location, 'Dhaka Tech Hub');
+    });
+
+    it('accepts raw Authorization token and isolates bookings per user (200)', async () => {
+      const { status, data: body } = await requestJson('/bookings', {
+        method: 'GET',
+        authHeader: otherOrganizerToken,
+      });
+
+      assert.equal(status, 200);
+      assert.equal(body.data.length, 1);
+      assert.equal(body.data[0].tickets_booked, 3);
+      assert.equal(body.data[0].total_price, '4500.00');
+    });
+
+    it('returns 200 with empty array when user has no bookings', async () => {
+      const { status, data: body } = await requestJson('/bookings', {
+        method: 'GET',
+        authHeader: `Bearer ${organizerToken}`,
+      });
+
+      assert.equal(status, 200);
+      assert.equal(body.success, true);
+      assert.equal(body.message, 'Bookings retrieved successfully');
+      assert.deepEqual(body.data, []);
+    });
+
+    it('returns 401 when Authorization header is missing or invalid', async () => {
+      const missing = await requestJson('/bookings', { method: 'GET' });
+      assert.equal(missing.status, 401);
+      assert.equal(missing.data.success, false);
+
+      const invalid = await requestJson('/bookings', {
+        method: 'GET',
+        authHeader: 'Bearer invalid.jwt.token',
+      });
+      assert.equal(invalid.status, 401);
+      assert.equal(invalid.data.success, false);
+    });
+  });
 });

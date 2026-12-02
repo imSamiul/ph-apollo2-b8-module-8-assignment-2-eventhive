@@ -4,6 +4,17 @@
 
 ---
 
+## 🔗 Live Links & Interview Videos
+
+| Resource | Link |
+| :--- | :--- |
+| **Live Deployment (Vercel)** | https://eventhive-b8a2.vercel.app |
+| **GitHub Repository** | https://github.com/imSamiul/ph-apollo2-b8-module-8-assignment-2-eventhive |
+| **Interview Video 1 (JWT Authentication)** | https://youtu.be/SzFiUUkHpow?si=inAC6JWavZ1A9I_3 |
+| **Interview Video 2 (Role-Based Authorization)** | https://youtu.be/giDt6M-5vL0?si=kq0hSVcqychZ3kt9 |
+
+---
+
 ## 🎯 About The Project
 
 Building a reliable ticket reservation backend requires strict input validation, consistent error contracts, timezone-safe scheduling, and clear separation between HTTP transport, business rules, and database persistence. **EventHive** implements a feature-based layered architecture (`route` → `controller` → `service` → `repository`) where every database operation uses native parameterized SQL queries (`$1, $2, ...`) and every endpoint conforms to a standardized JSON envelope.
@@ -36,7 +47,6 @@ In `src/middleware/auth.middleware.ts`, `authenticate` accepts both `Authorizati
 ### 3. Standardized API Response Envelope
 All successful and error responses share a consistent JSON shape powered by `src/utils/sendResponse.ts`:
 ```ts
-// Standard response envelope shape
 {
   success: boolean,
   message: string,
@@ -68,31 +78,158 @@ Initialized automatically on startup via `initDB()` in `src/db/index.ts`:
 | Table | Key Columns & Constraints |
 | :--- | :--- |
 | **`users`** | `id`, `name`, `email` (`UNIQUE`, `NOT NULL`), `password` (bcrypt hash), `role` (`CHECK` in `'attendee'`, `'organizer'`), `created_at`, `updated_at` (`TIMESTAMPTZ`) |
-| **`events`** | `id`, `organizer_id` (`FK → users`), `title`, `description`, `location`, `date` (`TIMESTAMPTZ`), `total_seats`, `available_seats`, `price`, `created_at`, `updated_at` (`TIMESTAMPTZ`), `CHECK` constraints for seat/price integrity |
-| **`bookings`** | `id`, `event_id` (`FK → events ON DELETE CASCADE`), `attendee_id` (`FK → users`), `tickets_booked`, `total_price`, `status` (`'confirmed' \| 'cancelled'`), `created_at`, `updated_at` (`TIMESTAMPTZ`) |
+| **`events`** | `id`, `title`, `description`, `category`, `date` (`TIMESTAMPTZ`), `location`, `total_seats`, `available_seats`, `price`, `organizer_id` (`FK → users ON DELETE CASCADE`), `created_at`, `updated_at` (`TIMESTAMPTZ`), `CHECK` constraints for seat/price integrity |
+| **`bookings`** | `id`, `event_id` (`FK → events ON DELETE CASCADE`), `attendee_id` (`FK → users ON DELETE CASCADE`), `tickets_booked`, `total_price`, `status` (`'confirmed' \| 'cancelled'`), `created_at`, `updated_at` (`TIMESTAMPTZ`) |
 
 ---
 
-## ✨ Features & API Endpoints
+## 📚 API Endpoint Documentation
+
+**Base URL:** `https://eventhive-b8a2.vercel.app/api/v1` (Local: `http://localhost:5000/api/v1`)
+
+> Protected routes accept either `Authorization: Bearer <JWT_TOKEN>` or `Authorization: <JWT_TOKEN>`.
 
 ### Health Check
-- `GET /` — Server health check endpoint.
+- **`GET /health`** — Public
+  - **Response (`200 OK`):**
+    ```json
+    { "status": "OK", "message": "Server is healthy" }
+    ```
 
-### Auth (`/api/v1/auth`)
-- `POST /api/v1/auth/signup` — Register a new `attendee` or `organizer` with bcrypt-hashed password.
-- `POST /api/v1/auth/login` — Authenticate credentials and issue a signed JWT (`HS256`).
+---
 
-### Events (`/api/v1/events`)
-- `POST /api/v1/events` — Create an event *(Organizer only)*.
-- `GET /api/v1/events` — List all public events with optional `?search=` filtering.
-- `GET /api/v1/events/:id` — Retrieve single event details along with `organizer` metadata.
-- `PATCH /api/v1/events/:id` — Update own event *(Organizer owner only)*.
-- `DELETE /api/v1/events/:id` — Delete own event *(Organizer owner only; blocked if confirmed bookings exist, cascades cancelled bookings)*.
+### Auth Endpoints
 
-### Bookings (`/api/v1/bookings`)
-- `POST /api/v1/bookings` — Book tickets for an event *(Authenticated users; blocks organizers from booking their own events with `403`, validates available seats and past dates, calculates `total_price`)*.
-- `GET /api/v1/bookings/my-bookings` — Retrieve authenticated user's booking history.
-- `PATCH /api/v1/bookings/:id/cancel` — Cancel own booking *(Authenticated booking owner; prevents cancelling already-cancelled bookings `409` or past events `400`, restores `tickets_booked` to `available_seats`)*.
+#### 1. Register User
+- **`POST /api/v1/auth/signup`** — Public
+- **Request Body:**
+  ```json
+  {
+    "name": "Sarah Organizer",
+    "email": "sarah@eventhive.com",
+    "password": "securePassword123",
+    "role": "organizer"
+  }
+  ```
+  *(Note: `role` defaults to `"attendee"` when omitted.)*
+- **Response (`201 Created`):**
+  ```json
+  {
+    "success": true,
+    "message": "User registered successfully",
+    "data": {
+      "id": 1,
+      "name": "Sarah Organizer",
+      "email": "sarah@eventhive.com",
+      "role": "organizer",
+      "created_at": "2026-11-15T10:00:00.000Z"
+    }
+  }
+  ```
+- **Errors:** `400` validation error · `409` email already exists
+
+#### 2. Login User
+- **`POST /api/v1/auth/login`** — Public
+- **Request Body:**
+  ```json
+  {
+    "email": "sarah@eventhive.com",
+    "password": "securePassword123"
+  }
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "message": "Login successful",
+    "data": {
+      "token": "<JWT_TOKEN>",
+      "user": {
+        "id": 1,
+        "name": "Sarah Organizer",
+        "email": "sarah@eventhive.com",
+        "role": "organizer"
+      }
+    }
+  }
+  ```
+- **Errors:** `400` validation error · `401` invalid credentials
+
+---
+
+### Event Endpoints
+
+#### 3. Create Event
+- **`POST /api/v1/events`** — Protected (`organizer` only)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Request Body:**
+  ```json
+  {
+    "title": "Next.js & TypeScript Summit 2027",
+    "description": "Full-day conference on modern full-stack engineering.",
+    "category": "Technology",
+    "date": "2027-06-15T09:00:00.000Z",
+    "location": "Dhaka Convention Center",
+    "total_seats": 150,
+    "price": 1500
+  }
+  ```
+- **Response (`201 Created`):** Returns created event with `available_seats = total_seats` and `organizer_id`.
+- **Errors:** `400` validation error / past date · `401` unauthorized · `403` attendee role forbidden
+
+#### 4. Get All Events
+- **`GET /api/v1/events`** — Public
+- **Query Params (optional):** `?search=<keyword>` (searches `title`, `category`, and `location`)
+- **Response (`200 OK`):** Returns `{ success: true, message: "...", data: [...] }`.
+
+#### 5. Get Single Event
+- **`GET /api/v1/events/:id`** — Public
+- **Response (`200 OK`):** Returns event details along with nested `organizer: { id, name, email }`.
+- **Errors:** `400` invalid event ID · `404` event not found
+
+#### 6. Update Event
+- **`PATCH /api/v1/events/:id`** — Protected (`organizer` owner only)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Request Body:** Partial fields (`title`, `description`, `category`, `date`, `location`, `total_seats`, `price`)
+- **Response (`200 OK`):** Updates provided fields and recalculates `available_seats` when `total_seats` changes.
+- **Errors:** `400` invalid ID / empty body / `total_seats < sold` · `401` · `403` not organizer or not owner · `404` event not found
+
+#### 7. Delete Event
+- **`DELETE /api/v1/events/:id`** — Protected (`organizer` owner only)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Response (`200 OK`):** `{ "success": true, "message": "Event deleted successfully", "data": null }`
+- **Errors:** `400` invalid ID / event has confirmed bookings · `401` · `403` not organizer or not owner · `404` event not found
+
+---
+
+### Booking Endpoints
+
+#### 8. Book Tickets
+- **`POST /api/v1/bookings`** — Protected (`attendee` or `organizer`, except event's own organizer)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Request Body:**
+  ```json
+  {
+    "event_id": 1,
+    "tickets_booked": 2
+  }
+  ```
+- **Response (`201 Created`):** Returns booking with computed `total_price`, `status: "confirmed"`, and decrements event's `available_seats`.
+- **Errors:** `400` validation / past event / insufficient seats · `401` · `403` organizer booking own event · `404` event not found
+
+#### 9. Get My Bookings
+- **`GET /api/v1/bookings/my-bookings`** — Protected (authenticated user)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Response (`200 OK`):** Returns authenticated user's booking history with event metadata.
+- **Errors:** `401` unauthorized
+
+#### 10. Cancel Booking
+- **`PATCH /api/v1/bookings/:id/cancel`** — Protected (booking owner only)
+- **Headers:** `Authorization: Bearer <JWT_TOKEN>`
+- **Response (`200 OK`):** Updates booking `status` to `"cancelled"` and restores `tickets_booked` to the event's `available_seats`.
+- **Errors:** `400` invalid ID / event already passed · `401` · `403` booking belongs to another user · `404` booking not found · `409` already cancelled
+
+An exported HTML API reference is also available in [docs/api-docs.html](docs/api-docs.html).
 
 ---
 
@@ -107,6 +244,7 @@ Initialized automatically on startup via `initDB()` in `src/db/index.ts`:
 | **Validation** | Zod `^4.6.7` |
 | **Authentication** | `jsonwebtoken@^9.0.3` (`HS256`) & `bcrypt@^6.0.0` |
 | **Middleware & Env** | `cors@^2.8.6`, `dotenv@^18.0.10` |
+| **Build & Deployment** | `tsup@^9.0.0`, Vercel (`@vercel/node`) |
 | **Testing & Tooling** | `tsx@^4.23.15` (`node:test` runner), Bruno API Collection, `pnpm` |
 
 ---
@@ -133,9 +271,12 @@ ph-apollo2-b8-module-10-assignment-2-eventhive/
 │   │   ├── Get Event By ID.yml
 │   │   └── Update Event.yml
 │   ├── environments/
-│   │   └── Local.yml
+│   │   ├── Local.yml
+│   │   └── Production.yml
 │   ├── Check Health.yml
 │   └── opencollection.yml
+├── docs/
+│   └── api-docs.html
 ├── src/
 │   ├── config/
 │   │   ├── cors.ts
@@ -193,7 +334,9 @@ ph-apollo2-b8-module-10-assignment-2-eventhive/
 ├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml
 ├── README.md
-└── tsconfig.json
+├── tsconfig.json
+├── tsup.config.ts
+└── vercel.json
 ```
 
 ---
@@ -225,7 +368,10 @@ JWT_EXPIRES_IN=7d
 # Development (watch mode with tsx)
 pnpm dev
 
-# Type-check & compile TypeScript to dist/
+# Type-check with TypeScript
+pnpm typecheck
+
+# Bundle with tsup to dist/
 pnpm build
 
 # Production
@@ -239,12 +385,12 @@ pnpm start
 ### Automated Test Suite
 The integration test suite (`tests/auth.test.ts`, `tests/event.test.ts`, `tests/booking.test.ts`) covers all endpoints, validation edge cases, ownership/role checks, and database constraints:
 ```bash
-pnpm build && pnpm test
+pnpm typecheck && pnpm build && pnpm test
 ```
 Latest verified result: **64 / 64 tests passing** with **0 TypeScript compilation errors**.
 
 ### Bruno API Collection
-A complete Bruno collection is included in `bruno/` with pre-configured folders (`Auth`, `Events`, `Bookings`), `Check Health.yml`, and the `Local.yml` environment for manual endpoint testing.
+A complete Bruno collection is included in `bruno/` with pre-configured folders (`Auth`, `Events`, `Bookings`), `Check Health.yml`, `Local.yml`, and `Production.yml` (`https://eventhive-b8a2.vercel.app`) for testing both locally and in production.
 
 ---
 

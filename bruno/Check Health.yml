@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: localhost:5000/health
+  url: "{{host}}/health"
   auth: inherit
 
 settings:

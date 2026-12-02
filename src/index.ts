@@ -1,13 +1,25 @@
+import type { Request, Response } from 'express';
 import type { Server } from 'http';
 import app from './app';
 import config from './config';
 import { initDB, pool } from './db';
 
 let server: Server;
+let dbInitPromise: Promise<void> | null = null;
+
+const ensureDB = () => {
+  if (!dbInitPromise) {
+    dbInitPromise = initDB().catch((error) => {
+      dbInitPromise = null;
+      throw error;
+    });
+  }
+  return dbInitPromise;
+};
 
 const main = async () => {
   try {
-    await initDB();
+    await ensureDB();
     server = app.listen(config.port, () => {
       console.log(`Server application is running on port ${config.port}`);
     });
@@ -30,7 +42,13 @@ const shutdown = async (signal: string) => {
   }
 };
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+if (!process.env.VERCEL) {
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  main();
+}
 
-main();
+export default async function handler(req: Request, res: Response) {
+  await ensureDB();
+  return app(req, res);
+}

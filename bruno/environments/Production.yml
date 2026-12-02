@@ -1,0 +1,22 @@
+name: Production
+variables:
+  - name: host
+    value: https://eventhive-b8a2.vercel.app
+  - name: version
+    value: v1
+  - name: baseUrl
+    value: "{{host}}/api/{{version}}"
+  - name: testEmail
+    value: john@eventhive.com
+  - name: testPassword
+    value: securePassword123
+  - secret: true
+    name: accessToken
+  - name: eventId
+    value:
+      type: number
+      data: "1"
+  - name: bookingId
+    value:
+      type: number
+      data: "1"

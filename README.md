@@ -217,8 +217,8 @@ Initialized automatically on startup via `initDB()` in `src/db/index.ts`:
 - **Response (`201 Created`):** Returns booking with computed `total_price`, `status: "confirmed"`, and decrements event's `available_seats`.
 - **Errors:** `400` validation / past event / insufficient seats · `401` · `403` organizer booking own event · `404` event not found
 
-#### 9. Get My Bookings
-- **`GET /api/v1/bookings/my-bookings`** — Protected (authenticated user)
+#### 9. Get User Bookings
+- **`GET /api/v1/bookings`** — Protected (any authenticated user; returns only the bookings of `req.user.id`, newest first)
 - **Headers:** `Authorization: Bearer <JWT_TOKEN>`
 - **Response (`200 OK`):** Returns authenticated user's booking history with event metadata.
 - **Errors:** `401` unauthorized
